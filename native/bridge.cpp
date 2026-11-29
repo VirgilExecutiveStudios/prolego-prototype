@@ -3,15 +3,25 @@
 #include "banking.hpp"
 #include "budget.hpp"
 // argv is UTF-16 on Windows; all protocol strings and stdout are UTF-8.
+#ifdef _WIN32
 S utf8(const std::wstring& s){if(s.empty())return {};int n=WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,s.data(),(int)s.size(),nullptr,0,nullptr,nullptr);if(!n)fail("Invalid Unicode argument.");S out(n,0);WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,s.data(),(int)s.size(),out.data(),n,nullptr,nullptr);return out;}
-S q(const S& x){bool valid=x.empty()||MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,x.data(),(int)x.size(),nullptr,0)>0;S s="\"";const char* h="0123456789abcdef";for(unsigned char c:x){if(c=='"'||c=='\\'){s+='\\';s+=c;}else if(c<32||(!valid&&c>=128)){s+="\\u00";s+=h[c>>4];s+=h[c&15];}else s+=c;}return s+'"';}
+#endif
+bool validUtf8(const S& s){for(std::size_t i=0;i<s.size();){auto a=(unsigned char)s[i++];if(a<0x80)continue;unsigned n=0,code=0,min=0;if(a>=0xc2&&a<=0xdf){n=1;code=a&31;min=0x80;}else if(a>=0xe0&&a<=0xef){n=2;code=a&15;min=0x800;}else if(a>=0xf0&&a<=0xf4){n=3;code=a&7;min=0x10000;}else return false;if(i+n>s.size())return false;while(n--){auto b=(unsigned char)s[i++];if((b&0xc0)!=0x80)return false;code=(code<<6)|(b&63);}if(code<min||code>0x10ffff||(code>=0xd800&&code<=0xdfff))return false;}return true;}
+S q(const S& x){bool valid=validUtf8(x);S s="\"";const char* h="0123456789abcdef";for(unsigned char c:x){if(c=='"'||c=='\\'){s+='\\';s+=c;}else if(c<32||(!valid&&c>=128)){s+="\\u00";s+=h[c>>4];s+=h[c&15];}else s+=c;}return s+'"';}
 banking::C zeroCents(const S& x){if(x.empty()||x.find_first_not_of("0123456789.")!=S::npos)fail("Use a nonnegative dollar amount.");auto dot=x.find('.');if(dot!=S::npos&&x.size()-dot-1>2)fail("Use at most two decimal places.");return (banking::C)std::llround(number(x,0,(N)banking::cap/100)*100);}
 S bal(const banking::Bal& b){return "{\"checkingCents\":"+std::to_string(b.checking)+",\"savingsCents\":"+std::to_string(b.savings)+",\"debtCents\":"+std::to_string(b.debt)+",\"cashCents\":"+std::to_string(b.cash())+"}";}
 S fund(const Fund& f){auto equity=f.cash+f.shares*f.nav;return "{\"cash\":"+fmt(f.cash,9)+",\"shares\":"+fmt(f.shares,12)+",\"nav\":"+fmt(f.nav,12)+",\"apy\":"+fmt(f.apy,9)+",\"day\":"+std::to_string(f.day)+",\"equity\":"+fmt(equity,9)+",\"flows\":"+fmt(f.flows,9)+",\"pnl\":"+fmt(equity-f.flows,9)+"}";}
 S schedules(const budget::Plan& p){S out="[";for(const auto& e:p.entries){if(out.size()>1)out+=',';out+="{\"id\":"+std::to_string(e.id)+",\"kind\":"+q(e.kind)+",\"name\":"+q(e.name)+",\"first\":"+std::to_string(e.first)+",\"second\":"+std::to_string(e.second)+",\"amountCents\":"+std::to_string(e.amount)+"}";}return out+"]";}
 S preview_json(const budget::Preview& p){S es="[";for(const auto& e:p.events){if(es.size()>1)es+=',';es+=q(e);}return "{\"end\":"+bal(p.end)+",\"report\":"+q(p.report)+",\"missed\":"+(p.missed?"true":"false")+",\"events\":"+es+"]}";}
-void rootcheck(const fs::path& root){if(!root.is_absolute())fail("--root must be an absolute per-player data directory.");for(auto p=root;!p.empty();p=p.parent_path()){if(fs::exists(p)){auto a=GetFileAttributesW(p.c_str());if(a!=INVALID_FILE_ATTRIBUTES&&(a&FILE_ATTRIBUTE_REPARSE_POINT))fail("Data root cannot traverse a junction or symbolic link.");}if(p==p.parent_path())break;}if(fs::exists(root)&&!fs::is_directory(root))fail("Data root is not a directory.");}
-void targetcheck(const fs::path& p){if(fs::exists(p)){auto a=GetFileAttributesW(p.c_str());if(a==INVALID_FILE_ATTRIBUTES||a&FILE_ATTRIBUTE_REPARSE_POINT||!fs::is_regular_file(p))fail("Data file must be a regular non-linked file.");}}
+bool linked(const fs::path& p){
+#ifdef _WIN32
+ auto a=GetFileAttributesW(p.c_str());return a!=INVALID_FILE_ATTRIBUTES&&(a&FILE_ATTRIBUTE_REPARSE_POINT);
+#else
+ return fs::is_symlink(fs::symlink_status(p));
+#endif
+}
+void rootcheck(const fs::path& root){if(!root.is_absolute())fail("--root must be an absolute per-player data directory.");for(auto p=root;!p.empty();p=p.parent_path()){if(linked(p))fail("Data root cannot traverse a junction or symbolic link.");if(p==p.parent_path())break;}if(fs::exists(root)&&!fs::is_directory(root))fail("Data root is not a directory.");}
+void targetcheck(const fs::path& p){if(linked(p)||(fs::exists(p)&&!fs::is_regular_file(p)))fail("Data file must be a regular non-linked file.");}
 S run(const fs::path& root,const Args& a){rootcheck(root);count(a,1,8);const auto bank=root/L"bank.ledger",broker=root/L"portfolio.ledger";targetcheck(bank);targetcheck(broker);life::State seed;seed.bank=0;
  // Validate all existing state before any mutation, including a corrupt unrelated ledger.
  if(fs::exists(bank))(void)banking::read(bank,seed);if(fs::exists(broker))(void)load(broker);
@@ -25,4 +35,9 @@ S run(const fs::path& root,const Args& a){rootcheck(root);count(a,1,8);const aut
  else fail("Unknown command.");
  auto b=banking::read(bank,seed);auto p=budget::plan(b);return "{\"ok\":true,\"bank\":"+(fs::exists(bank)?bal(b.b):"null")+",\"month\":"+std::to_string(p.month)+",\"schedules\":"+schedules(p)+",\"portfolio\":"+(fs::exists(broker)?fund(load(broker).f):"null")+extra+"}";
 }
+#ifdef _WIN32
 int wmain(int argc,wchar_t** argv){try{if(argc<4||std::wstring(argv[1])!=L"--root")fail("Usage: prolego-engine --root ABSOLUTE_DATA_DIRECTORY COMMAND [ARGS]");Args args;for(int i=3;i<argc;++i){auto s=utf8(argv[i]);if(s.size()>1024)fail("Argument too long.");args.push_back(s);}const auto output=run(fs::path(argv[2]).lexically_normal(),args);std::cout<<output<<'\n';return 0;}catch(const std::exception& e){std::cout<<"{\"ok\":false,\"error\":"<<q(e.what())<<"}\n";return 1;}}
+
+#else
+int main(int argc,char** argv){try{if(argc<4||S(argv[1])!="--root")fail("Usage: prolego-engine --root ABSOLUTE_DATA_DIRECTORY COMMAND [ARGS]");Args args;for(int i=3;i<argc;++i){S x=argv[i];if(x.size()>1024||!validUtf8(x))fail("Invalid or overlong UTF-8 argument.");args.push_back(x);}if(!validUtf8(argv[2]))fail("Invalid UTF-8 path.");std::cout<<run(fs::path(argv[2]).lexically_normal(),args)<<'\n';return 0;}catch(const std::exception& e){std::cout<<"{\"ok\":false,\"error\":"<<q(e.what())<<"}\n";return 1;}}
+#endif
