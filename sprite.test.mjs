@@ -1,0 +1,3 @@
+import assert from 'node:assert/strict';import {drawSprite,options} from './lib/sprite.mjs';
+function frame(look){const a=[];const ctx={fillRect(...box){a.push([this.fillStyle,...box]);}};drawSprite({getContext:()=>ctx},look);return a;}
+const base=frame({});assert.deepEqual(frame({skin:99}),base);let count=0;for(const k of ['skin','hair','hairColor','eyes','head','chest','legs','shoes'])for(let i=1;i<options[k].length;i++){assert.notDeepEqual(frame({[k]:i}),base);count++;}assert.deepEqual(frame({gender:1,heritage:2}),base);console.log(`PASS: ${count} visual variants, invalid-option fallback and identity neutrality`);
