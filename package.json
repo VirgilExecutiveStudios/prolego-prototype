@@ -12,7 +12,8 @@
     "README.md",
     "lib/",
     "LIBRARY-LICENSE.md",
-    "sprite.test.mjs"
+    "sprite.test.mjs",
+    "fonts/"
   ],
   "scripts": {
     "start": "electron .",
