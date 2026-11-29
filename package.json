@@ -13,12 +13,28 @@
     "lib/",
     "LIBRARY-LICENSE.md",
     "sprite.test.mjs",
-    "fonts/"
+    "fonts/",
+    "finance.cjs",
+    "profile-store.cjs",
+    "tests/",
+    "routes.test.cjs",
+    "main-process.test.cjs",
+    "native/*.cpp",
+    "native/*.hpp",
+    "native/*.cmd",
+    "native/*.md",
+    "legacy/",
+    "README.md",
+    "SOURCE-CATALOG.md",
+    "Start-Prolego.cmd",
+    "tools/"
   ],
   "scripts": {
     "start": "electron .",
-    "check": "node --check main.cjs && node --check preload.cjs && node --check ui.js && node --check lib/widgets.mjs && node --check lib/sprite.mjs && node --check lib/type.mjs && node sprite.test.mjs",
-    "package": "npm pack"
+    "check": "node --check main.cjs && node --check preload.cjs && node --check ui.js && node --check lib/widgets.mjs && node --check lib/sprite.mjs && node --check lib/type.mjs && node sprite.test.mjs && node --check lib/finance-ui.mjs && node --check tests/acceptance.cjs && node routes.test.cjs && node --test main-process.test.cjs && node tools/check-native.cjs",
+    "package": "npm pack",
+    "build:native": "node tools/build-native.cjs",
+    "precheck": "node tools/build-native.cjs"
   },
   "devDependencies": {
     "electron": "^41.0.0"
