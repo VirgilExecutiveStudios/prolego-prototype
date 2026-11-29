@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.tgz
+.env*
+*.ledger
+*.save
+prolego_profiles/
+rollback-*/
+*.exe
+portrait.bmp
+players.json
+players.json.tmp
