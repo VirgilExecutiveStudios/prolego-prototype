@@ -29,3 +29,7 @@ Live market feeds, autonomous investment agents, complete legal/tax compliance, 
 ## Reuse and contents
 
 See SOURCE-CATALOG.md and LIBRARY-LICENSE.md. The lib/ code is MIT; original Courier artwork output is CC0. fonts/ has its own reserved-rights notice. No blanket license is granted for original legacy source or brand marks. Third-party dependencies retain their own terms.
+
+## Known dependency warning
+
+The retained Electron version has an npm high-severity audit finding. See SECURITY.md. Passing build checks is not a security clearance; a major runtime upgrade and regression testing remain required before broader distribution.
