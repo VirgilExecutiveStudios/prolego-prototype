@@ -1,0 +1,1 @@
+const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('game',{ids:()=>ipcRenderer.invoke('players'),load:id=>ipcRenderer.invoke('load',id),save:(id,p,c)=>ipcRenderer.invoke('save',id,p,c),quit:()=>ipcRenderer.invoke('quit')});
