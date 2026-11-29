@@ -1,0 +1,1 @@
+const {spawnSync}=require('node:child_process'),path=require('node:path');const root=path.resolve(__dirname,'..');const r=spawnSync(process.platform==='win32'?'python':'python3',['native-tests/test_engine.py'],{cwd:root,stdio:'inherit'});if(r.error)console.error(r.error.message);process.exit(r.status??1);
