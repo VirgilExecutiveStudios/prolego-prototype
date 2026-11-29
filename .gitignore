@@ -10,3 +10,15 @@ rollback-*/
 portrait.bmp
 players.json
 players.json.tmp
+
+runtime/
+native/bin/
+native-tests/tmp*/
+tests/results/
+
+*.obj
+*.pdb
+*.ilk
+*.pending
+*.lock
+legacy/**/portrait.bmp
