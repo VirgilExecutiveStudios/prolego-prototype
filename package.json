@@ -1,0 +1,22 @@
+{
+  "name": "prolego-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "main": "main.cjs",
+  "files": [
+    "main.cjs",
+    "preload.cjs",
+    "index.html",
+    "ui.js",
+    "style.css",
+    "README.md"
+  ],
+  "scripts": {
+    "start": "electron .",
+    "check": "node --check main.cjs && node --check preload.cjs && node --check ui.js",
+    "package": "npm pack"
+  },
+  "devDependencies": {
+    "electron": "^41.0.0"
+  }
+}
