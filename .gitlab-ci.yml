@@ -1,0 +1,6 @@
+image: node:24
+prototype-check:
+  script:
+    - npm ci --ignore-scripts
+    - npm run check
+    - npm pack --dry-run
